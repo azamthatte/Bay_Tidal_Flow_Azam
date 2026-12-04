@@ -70,6 +70,18 @@ input[type=range]{width:100%;accent-color:var(--delta)}
 .timeline{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px 6px}
 .timeline canvas{width:100%;height:150px;display:block;cursor:ew-resize;touch-action:none}
 .tlhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ns{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:8px}
+.eqrow{display:flex;align-items:center;gap:12px;min-width:0}
+.eqlab{font-family:var(--mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--hl);flex:none;width:1.2em}
+.eqs{overflow-x:auto;min-width:0;flex:1;padding-block:2px}
+.eq{font-family:"Times New Roman",Georgia,serif;font-size:1.12rem;white-space:nowrap;color:var(--fg)}
+.eq i{font-style:italic}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.86em;line-height:1.15;margin:0 .1em}
+.fr>span:first-child{border-bottom:1px solid currentColor;padding:0 .15em}
+.fr>span:last-child{padding:0 .15em}
+.fr sup{font-size:.7em}
+.br{font-size:1.5em;vertical-align:middle;font-weight:300;color:var(--muted)}
+.nsnote{margin:0;font-size:.82rem;color:var(--muted)}
 .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 28px;color:#b6c4cc;font-size:.9rem}
 .notes h2{font-family:var(--display);font-size:1rem;font-weight:600;margin:0 0 4px;color:var(--fg)}
 .notes p{margin:0 0 8px;max-width:65ch}
@@ -88,6 +100,14 @@ input[type=range]{width:100%;accent-color:var(--delta)}
     </div>
     <div class="eyebrow" id="clockTz">Times in Pacific</div>
   </header>
+
+  <section class="ns" aria-label="Navier–Stokes equations">
+    <div class="nshead"><span class="eyebrow">Navier–Stokes momentum equations · incompressible flow</span></div>
+      <div class="eqrow"><span class="eqlab">x</span><div class="eqs"><span class="eq">ρ<span class="br">(</span><span class="fr"><span>∂<i>u</i></span><span>∂<i>t</i></span></span> + <i>u</i> <span class="fr"><span>∂<i>u</i></span><span>∂<i>x</i></span></span> + <i>v</i> <span class="fr"><span>∂<i>u</i></span><span>∂<i>y</i></span></span> + <i>w</i> <span class="fr"><span>∂<i>u</i></span><span>∂<i>z</i></span></span><span class="br">)</span> = −<span class="fr"><span>∂<i>p</i></span><span>∂<i>x</i></span></span> + μ<span class="br">(</span><span class="fr"><span>∂<sup>2</sup><i>u</i></span><span>∂<i>x</i><sup>2</sup></span></span> + <span class="fr"><span>∂<sup>2</sup><i>u</i></span><span>∂<i>y</i><sup>2</sup></span></span> + <span class="fr"><span>∂<sup>2</sup><i>u</i></span><span>∂<i>z</i><sup>2</sup></span></span><span class="br">)</span> + ρ<i>g</i><sub>x</sub></span></div></div>
+      <div class="eqrow"><span class="eqlab">y</span><div class="eqs"><span class="eq">ρ<span class="br">(</span><span class="fr"><span>∂<i>v</i></span><span>∂<i>t</i></span></span> + <i>u</i> <span class="fr"><span>∂<i>v</i></span><span>∂<i>x</i></span></span> + <i>v</i> <span class="fr"><span>∂<i>v</i></span><span>∂<i>y</i></span></span> + <i>w</i> <span class="fr"><span>∂<i>v</i></span><span>∂<i>z</i></span></span><span class="br">)</span> = −<span class="fr"><span>∂<i>p</i></span><span>∂<i>y</i></span></span> + μ<span class="br">(</span><span class="fr"><span>∂<sup>2</sup><i>v</i></span><span>∂<i>x</i><sup>2</sup></span></span> + <span class="fr"><span>∂<sup>2</sup><i>v</i></span><span>∂<i>y</i><sup>2</sup></span></span> + <span class="fr"><span>∂<sup>2</sup><i>v</i></span><span>∂<i>z</i><sup>2</sup></span></span><span class="br">)</span> + ρ<i>g</i><sub>y</sub></span></div></div>
+      <div class="eqrow"><span class="eqlab">z</span><div class="eqs"><span class="eq">ρ<span class="br">(</span><span class="fr"><span>∂<i>w</i></span><span>∂<i>t</i></span></span> + <i>u</i> <span class="fr"><span>∂<i>w</i></span><span>∂<i>x</i></span></span> + <i>v</i> <span class="fr"><span>∂<i>w</i></span><span>∂<i>y</i></span></span> + <i>w</i> <span class="fr"><span>∂<i>w</i></span><span>∂<i>z</i></span></span><span class="br">)</span> = −<span class="fr"><span>∂<i>p</i></span><span>∂<i>z</i></span></span> + μ<span class="br">(</span><span class="fr"><span>∂<sup>2</sup><i>w</i></span><span>∂<i>x</i><sup>2</sup></span></span> + <span class="fr"><span>∂<sup>2</sup><i>w</i></span><span>∂<i>y</i><sup>2</sup></span></span> + <span class="fr"><span>∂<sup>2</sup><i>w</i></span><span>∂<i>z</i><sup>2</sup></span></span><span class="br">)</span> + ρ<i>g</i><sub>z</sub></span></div></div>
+    <p class="nsnote"><i>u, v, w</i> = velocity in <i>x, y, z</i> · <i>p</i> = pressure · ρ = density · μ = viscosity · <i>g</i> = gravity. The animation solves a depth-averaged simplification of these equations.</p>
+  </section>
 
   <div class="main">
     <div class="mapbox" id="mapbox">
