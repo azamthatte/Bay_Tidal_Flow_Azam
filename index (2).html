@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Golden Gate Tidal Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Montserrat:wght@500;600;700;800&display=swap">
+<style>
+/* Layout: portrait 'reel' map as the hero (slate land, black water, glowing current streaks); console beside it, tide timeline below. */
+:root{
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --ink:#0a0e16; --panel:#121826; --land:#2a3346; --line:#252e40;
+  --fg:#e6ebf3; --muted:#8a96aa; --flood:#45b4e8; --ebb:#f5a03f; --hl:#f5b041; --delta:#9ad46a;
+  --display:Montserrat,ui-sans-serif,system-ui,sans-serif;
+  --body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+html,body{background:var(--ink);color:var(--fg)}
+body{margin:0}
+[hidden]{display:none!important}
+body{font-family:var(--body);font-size:15px;line-height:1.5;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;padding-block:20px 40px;display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(1.5rem,4vw,2.1rem);letter-spacing:-.01em;margin:0;text-wrap:balance}
+.eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+@media (max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.mapbox{--ar:.70;position:relative;width:min(100%,calc(86vh * var(--ar)));aspect-ratio:var(--ar);max-width:100%;margin-inline:auto;border-radius:14px;overflow:hidden;background:#05080e;border:1px solid var(--line);container-type:inline-size;font-family:var(--display)}
+.ov{position:absolute;pointer-events:none;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.9)}
+.ov-cap{top:3%;left:4%;right:4%;text-align:center;font-weight:800;font-size:5.6cqw;line-height:1.12;letter-spacing:-.01em;text-wrap:balance}
+.ov-cap .hl{color:var(--hl)}
+.ov-stamp{left:3%;bottom:6.2%;font-weight:600;font-size:4.4cqw;letter-spacing:.02em;color:rgba(235,240,248,.92);font-variant-numeric:tabular-nums}
+.ov-src{left:3%;right:3%;bottom:2.2%;font-weight:500;font-size:2.6cqw;white-space:nowrap;overflow:hidden;color:rgba(225,232,242,.75);text-align:center}
+.ov-bar{right:3%;bottom:6.2%;width:36%;white-space:nowrap;display:grid;gap:.6cqw;font-weight:600;font-size:2.7cqw;color:rgba(235,240,248,.92)}
+.ov-bar .t{text-align:center;letter-spacing:.22em;font-weight:500;font-size:2.8cqw}
+.ov-bar .g{height:1.3cqw;min-height:4px;border-radius:2px;background:linear-gradient(90deg,#2f63c9,#45b4e8,#7fd3e0,#c9e3b0,#f5c75a,#f5a03f,#ef7234,#e2452f)}
+.ov-bar .e{display:flex;justify-content:space-between}
+.mapbox canvas{position:absolute;inset:0;width:100%;height:100%}
+[hidden]{display:none!important}
+.solving{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:.8rem;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.side{display:grid;gap:12px;min-width:0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stat{background:var(--panel);padding:12px 14px;min-width:0}
+.stat .k{font-family:var(--mono);font-size:.66rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-family:var(--display);font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
+.stat .s{font-family:var(--mono);font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.stat.wide{grid-column:1/-1}
+.flood{color:var(--flood)} .ebb{color:var(--ebb)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lbl{font-family:var(--mono);font-size:.66rem;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);width:100%}
+button,.seg label{font-family:var(--body);font-size:.85rem;color:var(--fg);background:#1a2232;border:1px solid var(--line);border-radius:7px;padding:7px 11px;cursor:pointer}
+button:hover,.seg label:hover{border-color:#3a4f5e}
+button:focus-visible,.seg input:focus-visible+span,input:focus-visible{outline:2px solid var(--flood);outline-offset:2px}
+#play{min-width:84px;background:var(--hl);color:#1a1205;font-weight:600;border-color:var(--hl)}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{position:relative;padding:6px 10px}
+.seg label:has(input:checked){background:#2a3346;border-color:var(--hl)}
+input[type=datetime-local]{font-family:var(--mono);font-size:.85rem;background:#1a2232;color:var(--fg);border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-width:0;flex:1}
+input[type=range]{width:100%;accent-color:var(--delta)}
+.chk{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--fg);margin-left:auto;cursor:pointer}
+.chk input{accent-color:var(--hl);width:16px;height:16px}
+.legend{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:.7rem;color:var(--muted)}
+.ramp{height:8px;flex:1;border-radius:4px;background:linear-gradient(90deg,#3b7f9e,#5fbad3,#97e0ec,#e2f8fb,#ffffff)}
+.dots{display:flex;flex-wrap:wrap;gap:12px;font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+.dots i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.timeline{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px 6px}
+.timeline canvas{width:100%;height:150px;display:block;cursor:ew-resize;touch-action:none}
+.tlhead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 28px;color:#b6c4cc;font-size:.9rem}
+.notes h2{font-family:var(--display);font-size:1rem;font-weight:600;margin:0 0 4px;color:var(--fg)}
+.notes p{margin:0 0 8px;max-width:65ch}
+.notes a{color:var(--flood)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow">San Francisco Bay · NOAA tide station 9414290</div>
+      <h1>Golden Gate Tidal Flow</h1>
+      <div style="font-family:var(--body);font-size:.95rem;color:var(--muted);margin-top:4px">by: Azam Thatte</div>
+    </div>
+    <div class="eyebrow" id="clockTz">Times in Pacific</div>
+  </header>
+
+  <div class="main">
+    <div class="mapbox" id="mapbox">
+      <canvas id="base" aria-label="Map of the Golden Gate with tidal current streaks"></canvas>
+      <canvas id="trail"></canvas>
+      <canvas id="top"></canvas>
+      <div class="ov ov-cap" id="ovCap"></div>
+      <div class="ov ov-stamp" id="ovStamp"></div>
+      <div class="ov ov-bar" id="ovBar"><div class="t">current speed</div><div class="g"></div><div class="e"><span>0 m/s</span><span>2+ m/s</span></div></div>
+      <div class="ov ov-src">NOAA 9414290 tide model · flow from bay continuity</div>
+      <div class="solving" id="solving" style="text-align:center;padding:0 12%;line-height:1.6">This preview isn't running the animation.<br>Open the file in Safari, Chrome or another web browser to play it.</div>
+    </div>
+
+    <div class="side">
+      <div class="stats">
+        <div class="stat wide"><div class="k">Bay time</div><div class="v" id="sTime" style="font-size:1.25rem">—</div><div class="s" id="sDate">—</div></div>
+        <div class="stat"><div class="k">SF tide</div><div class="v" id="sTide">—</div><div class="s" id="sTideS">ft above MLLW</div></div>
+        <div class="stat"><div class="k">Gate current</div><div class="v" id="sCur">—</div><div class="s" id="sCurS">section average</div></div>
+        <div class="stat"><div class="k">Flow at the Gate</div><div class="v" id="sQ">—</div><div class="s">m³/s</div></div>
+        <div class="stat"><div class="k">Next slack</div><div class="v" id="sSlack" style="font-size:1.25rem">—</div><div class="s" id="sSlackS">—</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="row">
+          <button id="play" type="button">Pause</button>
+          <button id="now" type="button">Jump to now</button>
+          <button id="reset" type="button">Reset tracers</button>
+        </div>
+        <div class="row">
+          <span class="lbl">Playback speed</span>
+          <div class="seg" id="speedSeg">
+            <label><input type="radio" name="spd" id="spd10" value="10"><span>10 min/s</span></label>
+            <label><input type="radio" name="spd" id="spd30" value="30" checked><span>30 min/s</span></label>
+            <label><input type="radio" name="spd" id="spd60" value="60"><span>1 h/s</span></label>
+            <label><input type="radio" name="spd" id="spd120" value="120"><span>2 h/s</span></label>
+          </div>
+        </div>
+        <div class="row">
+          <span class="lbl">Go to date and time (Pacific)</span>
+          <input type="datetime-local" id="when">
+        </div>
+        <div class="row">
+          <span class="lbl">View</span>
+          <div class="seg">
+            <label><input type="radio" name="view" id="viewGate" value="gate" checked><span>Golden Gate</span></label>
+            <label><input type="radio" name="view" id="viewBay" value="bay"><span>Whole bay</span></label>
+          </div>
+          <label class="chk"><input type="checkbox" id="cap" checked> Captions</label>
+        </div>
+        <div class="row">
+          <span class="lbl">Colour particles by</span>
+          <div class="seg">
+            <label><input type="radio" name="mode" id="modeSpeed" value="speed" checked><span>Speed</span></label>
+            <label><input type="radio" name="mode" id="modeDye" value="dye"><span>Where the water came from</span></label>
+          </div>
+        </div>
+                <div class="dots" id="legDye" hidden><span><i style="background:var(--flood)"></i>Pacific</span><span><i style="background:var(--ebb)"></i>Bay</span><span><i style="background:var(--delta)"></i>Delta rivers</span></div>
+        <div class="row">
+          <span class="lbl">Delta outflow (Sacramento + San Joaquin): <b id="qrv" style="color:var(--fg)">500</b> m³/s</span>
+          <input type="range" id="qr" min="0" max="100" value="38" aria-label="Delta outflow">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="timeline">
+    <div class="tlhead"><span><span style="color:var(--fg)">—</span> tide height (ft) &nbsp; <span class="flood">▲ flood</span> / <span class="ebb">▼ ebb</span> current under the bridge</span><span>Drag to scrub</span></div>
+    <canvas id="tl"></canvas>
+  </div>
+
+  <div class="notes">
+    <div>
+      <h2>Where the numbers come from</h2>
+      <p>Water level comes from a harmonic tide prediction for NOAA station 9414290 (San Francisco, Presidio). The ten tidal constituents (M2, S2, N2, K1, O1 and others) were fitted to NOAA-based predictions for this station and reproduce them to within about 0.15 ft.</p>
+      <p>Flow through the Gate follows from conservation of volume: the water needed to raise or lower about 1,000 km² of bay must pass under the bridge. A 1 cm/min change in level moves roughly 170,000 m³ of water every second.</p>
+    </div>
+    <div>
+      <h2>How the currents are drawn</h2>
+      <p>Inside the bay, the flow is spread over the basin with a depth-weighted solver, so deep channels (the Gate, Raccoon Strait, San Pablo Strait, Carquinez Strait) run fast and the shoals run slow. River outflow from the Delta is added on top and enters at the east edge.</p>
+      <p>This is a teaching model. It assumes the whole bay rises together about 40 minutes after the Presidio gauge, uses a simplified shoreline and depths, and leaves out wind and salinity effects. Use NOAA current predictions for navigation.</p>
+    </div>
+    <div>
+      <h2>Sources</h2>
+      <p><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=9414290" target="_blank" rel="noopener">NOAA Tides &amp; Currents, station 9414290</a></p>
+      <p><a href="https://tidesandcurrents.noaa.gov/datums.html?datum=MSL&amp;epoch=0&amp;id=9414290&amp;name=San+Francisco&amp;units=1" target="_blank" rel="noopener">Tidal datums, San Francisco</a></p>
+      <p><a href="https://tidesandcurrents.noaa.gov/noaacurrents/Regions" target="_blank" rel="noopener">NOAA current predictions</a></p>
+    </div>
+  </div>
+</div>
+<script>
+// ===== MODEL (geometry, tide, flow solver) =====
+function makeGrid(cellKm){const g={lon0:-122.70, lon1:-121.95, lat0:37.42, lat1:38.12, cellKm};
+g.mx=Math.cos(37.8*Math.PI/180)*111.32; g.my=111.0;
+g.nx=Math.round((g.lon1-g.lon0)*g.mx/cellKm); g.ny=Math.round((g.lat1-g.lat0)*g.my/cellKm); return g;}
+let GEO=makeGrid(0.2);
+
+const OCEAN = [[-122.70,37.40],[-122.44,37.40],[-122.47,37.46],[-122.495,37.50],[-122.517,37.55],[-122.505,37.62],[-122.497,37.70],[-122.507,37.735],[-122.511,37.760],[-122.514,37.778],[-122.513,37.785],[-122.506,37.788],[-122.498,37.787],[-122.490,37.789],[-122.485,37.791],[-122.483,37.797],[-122.480,37.803],[-122.4775,37.8106],[-122.470,37.813],[-122.470,37.825],[-122.4785,37.8262],[-122.486,37.826],[-122.492,37.827],[-122.500,37.8215],[-122.510,37.8205],[-122.520,37.8195],[-122.530,37.8160],[-122.537,37.822],[-122.546,37.829],[-122.566,37.842],[-122.586,37.866],[-122.620,37.886],[-122.660,37.896],[-122.70,37.905]];
+const BAY = [[-122.4775,37.8106],[-122.47,37.8065],[-122.46,37.8045],[-122.45,37.806],[-122.44,37.8075],[-122.43,37.8085],[-122.425,37.8075],[-122.419,37.808],[-122.414,37.8095],[-122.409,37.8112],[-122.404,37.8095],[-122.399,37.805],[-122.394,37.799],[-122.391,37.794],[-122.387,37.788],[-122.386,37.78],[-122.386,37.77],[-122.38,37.752],[-122.362,37.732],[-122.372,37.716],[-122.381,37.7],[-122.378,37.672],[-122.383,37.655],[-122.37,37.633],[-122.357,37.613],[-122.362,37.592],[-122.322,37.585],[-122.29,37.574],[-122.25,37.555],[-122.218,37.53],[-122.18,37.505],[-122.14,37.487],[-122.09,37.468],[-122.04,37.46],[-122.01,37.47],[-122.03,37.495],[-122.06,37.525],[-122.11,37.56],[-122.145,37.6],[-122.165,37.635],[-122.195,37.68],[-122.215,37.7],[-122.236,37.716],[-122.256,37.738],[-122.28,37.758],[-122.32,37.776],[-122.318,37.795],[-122.3,37.812],[-122.305,37.828],[-122.3,37.845],[-122.312,37.87],[-122.32,37.89],[-122.34,37.9],[-122.372,37.905],[-122.392,37.912],[-122.41,37.935],[-122.428,37.958],[-122.39,37.972],[-122.345,37.988],[-122.3,38.008],[-122.262,38.032],[-122.235,38.05],[-122.2,38.046],[-122.16,38.038],[-122.125,38.036],[-122.09,38.04],[-122.05,38.034],[-122.01,38.036],[-121.975,38.035],[-121.94,38.04],[-121.94,38.08],[-121.99,38.08],[-122.03,38.085],[-122.07,38.075],[-122.105,38.06],[-122.135,38.05],[-122.175,38.056],[-122.215,38.066],[-122.25,38.072],[-122.3,38.09],[-122.36,38.098],[-122.42,38.096],[-122.47,38.08],[-122.5,38.06],[-122.49,38.03],[-122.478,38.005],[-122.455,37.99],[-122.47,37.968],[-122.484,37.948],[-122.492,37.932],[-122.505,37.925],[-122.49,37.921],[-122.475,37.918],[-122.458,37.905],[-122.447,37.894],[-122.446,37.884],[-122.451,37.877],[-122.457,37.871],[-122.461,37.866],[-122.466,37.869],[-122.47,37.876],[-122.476,37.884],[-122.483,37.89],[-122.493,37.892],[-122.505,37.896],[-122.518,37.896],[-122.53,37.891],[-122.522,37.884],[-122.51,37.877],[-122.5,37.87],[-122.492,37.865],[-122.486,37.858],[-122.481,37.851],[-122.477,37.844],[-122.4745,37.838],[-122.4725,37.834],[-122.4755,37.83],[-122.4785,37.8262]];
+const ISLANDS = [
+  [[-122.447,37.868],[-122.440,37.873],[-122.430,37.875],[-122.420,37.871],[-122.416,37.861],[-122.421,37.852],[-122.431,37.849],[-122.441,37.853],[-122.446,37.860]], // Angel Island
+  [[-122.4248,37.8277],[-122.4205,37.8280],[-122.4198,37.8254],[-122.4240,37.8248]], // Alcatraz
+  [[-122.3770,37.8310],[-122.3640,37.8320],[-122.3600,37.8200],[-122.3680,37.8160],[-122.3760,37.8190]], // Treasure Island
+  [[-122.3740,37.8140],[-122.3640,37.8130],[-122.3600,37.8080],[-122.3700,37.8060]], // Yerba Buena Island
+];
+
+function pip(x,y,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;}
+function cellLL(i,j,G){G=G||GEO;return [G.lon0+(i+0.5)*G.cellKm/G.mx, G.lat0+(j+0.5)*G.cellKm/G.my];}
+
+function buildMask(G){
+  const {nx,ny}=G, n=nx*ny, water=new Uint8Array(n), ocean=new Uint8Array(n);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    const [lo,la]=cellLL(i,j,G); const k=j*nx+i;
+    const inO=pip(lo,la,OCEAN), inB=pip(lo,la,BAY);
+    let w=inO||inB; if(w&&!inO){for(const isl of ISLANDS) if(pip(lo,la,isl)) w=false;}
+    water[k]=w?1:0; ocean[k]=(inO&&lo<-122.476)?1:0;
+  }
+  // keep only water connected to the ocean
+  const seen=new Uint8Array(n), st=[0]; seen[0]=1;
+  while(st.length){const k=st.pop(),i=k%nx,j=(k/nx)|0;for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a<0||b<0||a>=nx||b>=ny)continue;const q=b*nx+a;if(water[q]&&!seen[q]){seen[q]=1;st.push(q);}}}
+  for(let k=0;k<n;k++) if(!seen[k]) water[k]=0;
+  return {water,ocean};
+}
+
+function distToLand(water,G){
+  const {nx,ny}=G,n=nx*ny,d=new Float32Array(n);
+  for(let k=0;k<n;k++) d[k]=water[k]?1e9:0;
+  const D=1.4142;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(!d[k])continue;let v=d[k];
+    if(i>0)v=Math.min(v,d[k-1]+1);if(j>0)v=Math.min(v,d[k-nx]+1);if(i>0&&j>0)v=Math.min(v,d[k-nx-1]+D);if(i<nx-1&&j>0)v=Math.min(v,d[k-nx+1]+D);d[k]=v;}
+  for(let j=ny-1;j>=0;j--)for(let i=nx-1;i>=0;i--){const k=j*nx+i;if(!d[k])continue;let v=d[k];
+    if(i<nx-1)v=Math.min(v,d[k+1]+1);if(j<ny-1)v=Math.min(v,d[k+nx]+1);if(i<nx-1&&j<ny-1)v=Math.min(v,d[k+nx+1]+D);if(i>0&&j<ny-1)v=Math.min(v,d[k+nx-1]+D);d[k]=v;}
+  return d; // in cells
+}
+
+// Representative depths (m): illustrative values for each basin, tapered toward shore
+function ss(a,b,x){const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);}
+function regionDepth(lo,la){
+  const gx=(lo+122.478)*GEO.mx, gy=(la-37.818)*GEO.my;
+  let h=18;                                              // Central Bay
+  h+= (5-h)*(1-ss(37.70,37.78,la));                      // South Bay shoals
+  const north=ss(37.92,37.99,la);
+  const sp=north*(1-ss(-122.29,-122.24,lo));             // San Pablo Bay
+  const cq=ss(-122.29,-122.24,lo)*(1-ss(-122.12,-122.08,lo)); // Carquinez Strait
+  const su=ss(-122.12,-122.08,lo);                       // Suisun Bay
+  h = h*(1-north) + north*(4*sp+18*cq+5*su)/(sp+cq+su+1e-9);
+  if(lo<-122.476 && !(la>37.80&&la<37.83&&lo>-122.53)) h=30;   // open Pacific
+  h+=72*Math.exp(-(gx*gx+gy*gy)/(2*1.0*1.0));            // deep Golden Gate channel
+  return h;
+}
+function buildDepth(water,G){
+  const {nx,ny}=G,d=distToLand(water,G),h=new Float32Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(!water[k])continue;const [lo,la]=cellLL(i,j,G);
+    const hr=regionDepth(lo,la), dk=d[k]*G.cellKm; h[k]=1.5+(hr-1.5)*(1-Math.exp(-dk/0.9));}
+  return h;
+}
+
+// Solve Laplace/Poisson with SOR. src: per-cell RHS (m/s), dirichlet: cells fixed at 0.
+function solvePoisson(G,water,dir,rhs,iters,phi,K){
+  const {nx,ny}=G,dx=G.cellKm*1000,dx2=dx*dx,w=G.cellKm>0.5?1.93:1.96;
+  phi=phi||new Float64Array(nx*ny);
+  const idx=[],cw=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(!water[k]||dir[k])continue;
+    const c=[0,0,0,0];
+    if(i>0&&water[k-1])c[0]=0.5*(K[k]+K[k-1]);if(i<nx-1&&water[k+1])c[1]=0.5*(K[k]+K[k+1]);
+    if(j>0&&water[k-nx])c[2]=0.5*(K[k]+K[k-nx]);if(j<ny-1&&water[k+nx])c[3]=0.5*(K[k]+K[k+nx]);
+    const sc=c[0]+c[1]+c[2]+c[3]; if(sc>0){idx.push(k);cw.push(c[0],c[1],c[2],c[3],sc);}}
+  const I=Int32Array.from(idx),C=Float64Array.from(cw);
+  for(let it=0;it<iters;it++){
+    for(let m=0;m<I.length;m++){const k=I[m],o=m*5;
+      const s=C[o]*(C[o]?phi[k-1]:0)+C[o+1]*(C[o+1]?phi[k+1]:0)+C[o+2]*(C[o+2]?phi[k-nx]:0)+C[o+3]*(C[o+3]?phi[k+nx]:0);
+      const g=(s-rhs[k]*dx2)/C[o+4]; phi[k]+=w*(g-phi[k]);}
+  }
+  return phi;
+}
+function conductance(water,h){const K=new Float64Array(h.length);for(let k=0;k<h.length;k++)K[k]=water[k]?Math.pow(h[k]/10,5/3):0;return K;}
+
+function velocityField(G,water,h,phi,K){
+  const {nx,ny}=G,dx=G.cellKm*1000,u=new Float32Array(nx*ny),v=new Float32Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(!water[k])continue;
+    const L=(i>0&&water[k-1])?phi[k-1]:phi[k],R=(i<nx-1&&water[k+1])?phi[k+1]:phi[k];
+    const B=(j>0&&water[k-nx])?phi[k-nx]:phi[k],T=(j<ny-1&&water[k+nx])?phi[k+nx]:phi[k];
+    const cx=((i>0&&water[k-1])?1:0)+((i<nx-1&&water[k+1])?1:0),cy=((j>0&&water[k-nx])?1:0)+((j<ny-1&&water[k+nx])?1:0);
+    u[k]=cx?K[k]*(R-L)/(cx*dx)/h[k]:0; v[k]=cy?K[k]*(T-B)/(cy*dx)/h[k]:0;}
+  return {u,v};
+}
+
+function setupProblem(G){
+  const {nx,ny}=G,n=nx*ny;
+  const {water,ocean}=buildMask(G); const h=buildDepth(water,G);
+  const dir=new Uint8Array(n), rT=new Float64Array(n), rR=new Float64Array(n);
+  let bayCells=0; const src=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(!water[k])continue;
+    if(ocean[k]&&(i===0||j===0||j===ny-1)) dir[k]=1;
+    if(!ocean[k]){bayCells++; rT[k]=-1;}
+    const [lo]=cellLL(i,j,G); if(lo>-121.955 && !ocean[k]) src.push(k);}
+  for(const k of src) rR[k]+=1/(src.length*Math.pow(G.cellKm*1000,2));
+  return {G,water,ocean,h,dir,rT,rR,bayCells};
+}
+function prolong(Pc,Gc,Gf,waterF){ // bilinear-ish nearest coarse sample
+  const out=new Float64Array(Gf.nx*Gf.ny);
+  for(let j=0;j<Gf.ny;j++)for(let i=0;i<Gf.nx;i++){const k=j*Gf.nx+i;if(!waterF[k])continue;
+    const ci=Math.min(Gc.nx-1,Math.floor(i*Gf.cellKm/Gc.cellKm)),cj=Math.min(Gc.ny-1,Math.floor(j*Gf.cellKm/Gc.cellKm));
+    out[k]=Pc[cj*Gc.nx+ci];}
+  return out;
+}
+function buildModel(){
+  const Gc=makeGrid(0.6), C=setupProblem(Gc);
+  const Kc=conductance(C.water,C.h);
+  const cT=solvePoisson(Gc,C.water,C.dir,C.rT,1800,null,Kc), cR=solvePoisson(Gc,C.water,C.dir,C.rR,1800,null,Kc);
+  const P=setupProblem(GEO), K=conductance(P.water,P.h);
+  const pT=solvePoisson(GEO,P.water,P.dir,P.rT,1100,prolong(cT,Gc,GEO,P.water),K), pR=solvePoisson(GEO,P.water,P.dir,P.rR,1100,prolong(cR,Gc,GEO,P.water),K);
+  const {water,ocean,h}=P, {nx,ny}=GEO;
+  const fT=velocityField(GEO,water,h,pT,K), fR=velocityField(GEO,water,h,pR,K);
+  const bayArea=P.bayCells*GEO.cellKm*GEO.cellKm*1e6;
+  const gi=Math.round((-122.4786-GEO.lon0)*GEO.mx/GEO.cellKm); let gateArea=0; const gateCells=[];
+  for(let j=0;j<ny;j++){const k=j*nx+gi;const [,la]=cellLL(gi,j);if(water[k]&&la>37.80&&la<37.835){gateArea+=h[k]*GEO.cellKm*1000;gateCells.push(k);}}
+  return {water,ocean,h,fT,fR,bayArea,gateArea,gateCells,gi};
+}
+
+// ===== TIDE: harmonic constants for NOAA 9414290 San Francisco (fit to NOAA-based Dec 2026 predictions) =====
+const TIDE_Z0=1.0076; // m above MLLW
+const CONST={M2:[0.6014,213.8],S2:[0.1375,222.1],N2:[0.1592,192.7],K2:[0.0371,222.1],K1:[0.3707,225.8],O1:[0.2209,208.9],P1:[0.1223,225.8],Q1:[0.042,208.9],M4:[0.0345,171.2],MS4:[0.0171,171.9]};
+const SPEED={M2:28.9841042,S2:30,N2:28.4397295,K2:30.0821373,K1:15.0410686,O1:13.9430356,P1:14.9589314,Q1:13.3986609,M4:57.9682084,MS4:58.9841042};
+const D2R=Math.PI/180;
+function tideArgs(ms){
+  const T=(ms-Date.UTC(1899,11,31,12))/864e5/36525;
+  const s=270.437422+481267.892*T,h=279.696678+36000.768925*T,p=334.329556+4069.032*T,N=(259.183275-1934.142*T)*D2R;
+  const ut=((ms/36e5)%24+24)%24, tt=180+15*ut, M2=2*tt-2*s+2*h;
+  const V={M2,S2:2*tt,N2:2*tt-3*s+2*h+p,K2:2*tt+2*h,K1:tt+h-90,O1:tt-2*s+h+90,P1:tt-h+90,Q1:tt-3*s+h+p+90,M4:2*M2,MS4:M2+2*tt};
+  const fM2=1.0004-0.0373*Math.cos(N),uM2=-2.14*Math.sin(N);
+  const fK1=1.006+0.115*Math.cos(N)-0.0088*Math.cos(2*N),uK1=-8.86*Math.sin(N)+0.68*Math.sin(2*N);
+  const fO1=1.0089+0.1871*Math.cos(N)-0.0147*Math.cos(2*N),uO1=10.8*Math.sin(N)-1.34*Math.sin(2*N);
+  const fK2=1.0241+0.2863*Math.cos(N),uK2=-17.74*Math.sin(N)+0.68*Math.sin(2*N);
+  const fu={M2:[fM2,uM2],N2:[fM2,uM2],S2:[1,0],P1:[1,0],K1:[fK1,uK1],O1:[fO1,uO1],Q1:[fO1,uO1],K2:[fK2,uK2],M4:[fM2*fM2,2*uM2],MS4:[fM2,uM2]};
+  return {V,fu};
+}
+function tideAt(ms){ // returns [eta m above MLLW, deta/dt m/s]
+  const {V,fu}=tideArgs(ms); let e=TIDE_Z0,de=0;
+  for(const k in CONST){const [A,G]=CONST[k],f=fu[k][0],ph=(V[k]+fu[k][1]-G)*D2R,w=SPEED[k]*D2R/3600;
+    e+=f*A*Math.cos(ph); de-=f*A*w*Math.sin(ph);}
+  return [e,de];
+}
+
+// ===== APP =====
+(function(){
+const LAG_MS=40*60e3, KT=1.943844;
+const $=id=>document.getElementById(id);
+const base=$('base'), trail=$('trail'), top=$('top'), tl=$('tl');
+const bctx=base.getContext('2d'), tctx=trail.getContext('2d'), octx=top.getContext('2d'), lctx=tl.getContext('2d');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const VIEWS={
+  gate:{lon0:-122.585,lon1:-122.345,lat0:37.695,lat1:37.955,
+    labels:[[-122.548,37.842,'GOLDEN GATE',1.15,'~1 mile wide'],[-122.508,37.862,'SAUSALITO',.95],[-122.431,37.882,'ANGEL ISLAND',.95],[-122.413,37.836,'ALCATRAZ',.95],[-122.438,37.772,'SAN FRANCISCO',1.05],[-122.545,37.765,'PACIFIC OCEAN',1],[-122.371,37.842,'TREASURE I.',.8]]},
+  bay:{lon0:-122.70,lon1:-121.95,lat0:37.42,lat1:38.12,
+    labels:[[-122.62,37.62,'PACIFIC OCEAN',1],[-122.405,37.845,'CENTRAL BAY',.85],[-122.39,38.045,'SAN PABLO BAY',.9],[-122.23,37.62,'SOUTH BAY',.9],[-122.03,38.108,'SUISUN BAY',.8],[-122.18,38.02,'CARQUINEZ STR.',.75],[-122.45,37.745,'SAN FRANCISCO',.9],[-122.24,37.80,'OAKLAND',.85],[-122.345,37.945,'RICHMOND',.8],[-122.565,37.88,'MARIN',.85],[-122.555,37.80,'GOLDEN GATE',.85]]}
+};
+let view=VIEWS.gate, M=null, W=0, H=0, dpr=1, s=1, ox=0, oy=0;
+let simT=Date.now(), playing=!reduced, minPerSec=30, mode='speed', Qr=500;
+let U,V, P=null, slackCache={t:0};
+
+// ---------- time helpers (America/Los_Angeles) ----------
+const TZ='America/Los_Angeles';
+const fmtT=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+const fmtD=new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'short',month:'short',day:'numeric',year:'numeric',timeZoneName:'short'});
+const fmtH=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hour:'numeric'});
+const fmtDay=new Intl.DateTimeFormat('en-US',{timeZone:TZ,weekday:'short'});
+const fmtStamp=new Intl.DateTimeFormat('en-US',{timeZone:TZ,month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'});
+const partsFmt=new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+function ptParts(ms){const o={};for(const p of partsFmt.formatToParts(ms))o[p.type]=p.value;return o;}
+function ptToUTC(y,mo,d,h,mi){let g=Date.UTC(y,mo-1,d,h,mi)+8*36e5;for(let i=0;i<2;i++){const p=ptParts(g);g-=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute)-Date.UTC(y,mo-1,d,h,mi);}return g;}
+function toInput(ms){const p=ptParts(ms);return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;}
+function stamp(ms){const o={};for(const p of fmtStamp.formatToParts(ms))o[p.type]=p.value;return `${o.month.toUpperCase()} ${o.day} · ${o.hour}:${o.minute} ${o.timeZoneName}`;}
+
+// ---------- physics ----------
+function gateFlow(ms){return tideAt(ms-LAG_MS)[1]*M.bayArea - Qr;} // m3/s, + = flood
+function nextSlack(ms){
+  let prev=gateFlow(ms);
+  for(let t=ms+5*60e3;t<ms+16*36e5;t+=5*60e3){const q=gateFlow(t);
+    if((q>0)!==(prev>0)){let a=t-5*60e3,b=t;for(let i=0;i<10;i++){const m=(a+b)/2;if((gateFlow(m)>0)===(prev>0))a=m;else b=m;}return {t:b,to:q>0?'flood':'ebb'};}
+    prev=q;}
+  return null;
+}
+
+// ---------- projection ----------
+function proj(lo,la){return [(lo-view.lon0)*GEO.mx*s,(view.lat1-la)*GEO.my*s];}
+function gx2px(x){return (x*GEO.cellKm+ox)*s;}
+function gy2px(y){return (oy-y*GEO.cellKm)*s;}
+function resize(){
+  const ar=(view.lon1-view.lon0)*GEO.mx/((view.lat1-view.lat0)*GEO.my);
+  $('mapbox').style.setProperty('--ar',ar.toFixed(4));
+  const r=$('mapbox').getBoundingClientRect(); dpr=Math.min(2,window.devicePixelRatio||1);
+  W=Math.round(r.width*dpr); H=Math.round(r.width/ar*dpr); s=W/((view.lon1-view.lon0)*GEO.mx);
+  ox=(GEO.lon0-view.lon0)*GEO.mx; oy=(view.lat1-GEO.lat0)*GEO.my;
+  for(const c of [base,trail,top]){c.width=W;c.height=H;}
+  const tr=tl.getBoundingClientRect(); tl.width=Math.round(tr.width*dpr); tl.height=Math.round(150*dpr);
+  drawBase(); drawTop(); drawTimeline();
+}
+function chaikin(p,n){for(let r=0;r<n;r++){const q=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];q.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75]);}p=q;}return p;}
+const SM=new Map();function smooth(p){if(!SM.has(p))SM.set(p,chaikin(p,2));return SM.get(p);}
+function polyPath(ctx,poly){smooth(poly).forEach(([lo,la],i)=>{const [x,y]=proj(lo,la);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.closePath();}
+function drawBase(){bctx.fillStyle='#05080e';bctx.fillRect(0,0,W,H);}
+function drawTop(){ // land on top so streaks tuck under a crisp shoreline
+  const c=octx; c.clearRect(0,0,W,H);
+  c.fillStyle='#2a3346'; c.fillRect(0,0,W,H);
+  c.globalCompositeOperation='destination-out'; c.beginPath(); polyPath(c,OCEAN); polyPath(c,BAY); c.fill('nonzero');
+  c.globalCompositeOperation='source-over';
+  for(const isl of ISLANDS){c.beginPath();polyPath(c,isl);c.fill();}
+  c.strokeStyle='rgba(8,11,18,.95)'; c.lineWidth=1.4*dpr; c.lineJoin='round';
+    for(const isl of ISLANDS){c.beginPath();polyPath(c,isl);c.stroke();}
+  // Golden Gate Bridge
+  const [x1,y1]=proj(-122.4783,37.8106),[x2,y2]=proj(-122.4783,37.8262);
+  c.strokeStyle='rgba(240,110,64,.95)';c.lineWidth=2.4*dpr;c.lineCap='round';c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
+  // labels
+  const f=Math.max(9,W/dpr*0.032)*dpr;
+  c.textAlign='center';c.textBaseline='middle';
+  for(const [lo,la,t,k,sub] of view.labels){const [x,y]=proj(lo,la);
+    c.font=`600 ${f*k}px Montserrat,"IBM Plex Sans",sans-serif`;
+    if('letterSpacing' in c)c.letterSpacing=`${0.04*f*k}px`;
+    c.shadowColor='rgba(0,0,0,.85)';c.shadowBlur=6*dpr;c.fillStyle='rgba(226,232,242,.88)';c.fillText(t,x,y);
+    if(sub){c.font=`500 ${f*.8}px Montserrat,"IBM Plex Sans",sans-serif`;c.fillStyle='rgba(226,232,242,.7)';c.fillText(sub,x,y+f*1.15);}
+    c.shadowBlur=0;}
+  if('letterSpacing' in c)c.letterSpacing='0px';
+}
+
+// ---------- particles ----------
+const RAMP=['#2f63c9','#3a8de0','#45b4e8','#7fd3e0','#c9e3b0','#f5c75a','#f5a03f','#ef7234','#e2452f'];
+const DYE=['#4fc3d9','#f0a35e','#9ad46a'];
+let vb; // view bounds in grid cells
+function viewBounds(){const m=0.04;
+  return {i0:Math.max(0,((view.lon0-GEO.lon0)*GEO.mx)/GEO.cellKm-((view.lon1-view.lon0)*GEO.mx/GEO.cellKm)*m),
+          i1:Math.min(GEO.nx,((view.lon1-GEO.lon0)*GEO.mx)/GEO.cellKm+((view.lon1-view.lon0)*GEO.mx/GEO.cellKm)*m),
+          j0:Math.max(0,((view.lat0-GEO.lat0)*GEO.my)/GEO.cellKm-((view.lat1-view.lat0)*GEO.my/GEO.cellKm)*m),
+          j1:Math.min(GEO.ny,((view.lat1-GEO.lat0)*GEO.my)/GEO.cellKm+((view.lat1-view.lat0)*GEO.my/GEO.cellKm)*m)};}
+function randomWater(){for(let n=0;n<400;n++){const x=vb.i0+Math.random()*(vb.i1-vb.i0),y=vb.j0+Math.random()*(vb.j1-vb.j0);
+  if(M.water[(y|0)*GEO.nx+(x|0)])return [x,y];}return [vb.i0+1,vb.j0+1];}
+function tagOf(x,y){const k=(y|0)*GEO.nx+(x|0);if(M.ocean[k])return 0;return (GEO.lon0+x*GEO.cellKm/GEO.mx)>-122.0?2:1;}
+function initParticles(){
+  vb=viewBounds();
+  const n=Math.round(Math.min(14000,Math.max(4000,W*H/(dpr*dpr)/26)));
+  P={n,x:new Float32Array(n),y:new Float32Array(n),age:new Float32Array(n),max:new Float32Array(n),tag:new Uint8Array(n)};
+  for(let i=0;i<n;i++)spawn(i,true);
+  tctx.clearRect(0,0,W,H);
+}
+function spawn(i,initial){const p=randomWater();P.x[i]=p[0];P.y[i]=p[1];P.tag[i]=tagOf(p[0],p[1]);
+  P.age[i]=initial?Math.random()*150:0;P.max[i]=mode==='dye'?1e9:90+Math.random()*150;}
+function sample(F,x,y){
+  const nx=GEO.nx,ny=GEO.ny,fx=x-.5,fy=y-.5;let i=Math.floor(fx),j=Math.floor(fy);const a=fx-i,b=fy-j;
+  if(i<0)i=0;if(j<0)j=0;if(i>nx-2)i=nx-2;if(j>ny-2)j=ny-2;const k=j*nx+i;
+  return F[k]*(1-a)*(1-b)+F[k+1]*a*(1-b)+F[k+nx]*(1-a)*b+F[k+nx+1]*a*b;
+}
+function buildField(ms){
+  const a=tideAt(ms-LAG_MS)[1]*M.bayArea/M.qTunit, b=Qr/M.qRunit, n=U.length, {fT,fR}=M;
+  for(let k=0;k<n;k++){U[k]=a*fT.u[k]+b*fR.u[k];V[k]=a*fT.v[k]+b*fR.v[k];}
+}
+function step(dtSim,draw){
+  const cellM=GEO.cellKm*1000, nx=GEO.nx, cols=mode==='dye'?DYE:RAMP, buckets=cols.map(()=>[]);
+  for(let i=0;i<P.n;i++){
+    let x=P.x[i],y=P.y[i];const x0=x,y0=y;
+    let u=sample(U,x,y),v=sample(V,x,y);
+    const ns=Math.min(8,Math.max(1,Math.ceil(Math.hypot(u,v)*dtSim/cellM/0.5)));const h=dtSim/ns/cellM;let dead=false;
+    for(let st=0;st<ns;st++){
+      if(st){u=sample(U,x,y);v=sample(V,x,y);}
+      const u2=sample(U,x+u*h*.5,y+v*h*.5),v2=sample(V,x+u*h*.5,y+v*h*.5);
+      const xn=x+u2*h,yn=y+v2*h;
+      if(xn<vb.i0||yn<vb.j0||xn>=vb.i1||yn>=vb.j1){dead=true;break;}
+      if(!M.water[(yn|0)*nx+(xn|0)])break;
+      x=xn;y=yn;}
+    P.age[i]++;
+    if(dead||P.age[i]>P.max[i]){spawn(i,false);continue;}
+    P.x[i]=x;P.y[i]=y;
+    if(!draw)continue;
+    const bi=mode==='dye'?P.tag[i]:Math.min(RAMP.length-1,Math.floor(Math.hypot(u,v)/2*(RAMP.length-1)));
+    buckets[bi].push(x0,y0,x,y);
+  }
+  if(!draw)return;
+  tctx.globalCompositeOperation='destination-out';tctx.fillStyle=mode==='dye'?'rgba(0,0,0,.07)':'rgba(0,0,0,.10)';tctx.fillRect(0,0,W,H);
+  tctx.globalCompositeOperation='source-over';tctx.lineWidth=(view===VIEWS.gate?1.25:1.05)*dpr;tctx.lineCap='round';
+  buckets.forEach((arr,bi)=>{if(!arr.length)return;tctx.strokeStyle=cols[bi];tctx.beginPath();
+    for(let q=0;q<arr.length;q+=4){tctx.moveTo(gx2px(arr[q]),gy2px(arr[q+1]));tctx.lineTo(gx2px(arr[q+2])+.01,gy2px(arr[q+3]));}tctx.stroke();});
+}
+
+// ---------- readouts ----------
+let lastCap='';
+function updateReadouts(){
+  const [eta,ed]=tideAt(simT), q=gateFlow(simT), ms=q/M.gateArea, fl=q>=0;
+  $('sTime').textContent=fmtT.format(simT); $('sDate').textContent=fmtD.format(simT);
+  $('sTide').textContent=(eta/0.3048).toFixed(1)+' ft'; $('sTideS').textContent=(ed>=0?'▲ rising':'▼ falling')+' · above MLLW';
+  const cur=$('sCur'); cur.textContent=Math.abs(ms).toFixed(2)+' m/s'; cur.className='v '+(fl?'flood':'ebb');
+  $('sCurS').textContent=`${(Math.abs(ms)*KT).toFixed(1)} kt · ${fl?'flood, into the bay':'ebb, out to sea'}`;
+  $('sQ').textContent=(Math.round(Math.abs(q)/1000)*1000).toLocaleString('en-US'); $('sQ').className='v '+(fl?'flood':'ebb');
+  if(Math.abs(simT-slackCache.t)>5*60e3){slackCache={t:simT,r:nextSlack(simT)};}
+  const r=slackCache.r; if(r){const mins=Math.round((r.t-simT)/60e3);$('sSlack').textContent=fmtT.format(r.t);
+    $('sSlackS').textContent=`in ${Math.floor(mins/60)}h ${mins%60}m · then ${r.to}`;}
+  $('ovStamp').textContent=stamp(simT);
+  let cap;
+  if(Math.abs(ms)<0.25) cap='<span class="hl">Slack water:</span><br>the flow stops, then reverses';
+  else if(fl) cap='<span class="hl">Flood tide:</span><br>the Pacific pours in';
+  else cap='<span class="hl">Ebb tide:</span><br>the bay drains to the sea';
+  if(cap!==lastCap){$('ovCap').innerHTML=cap;lastCap=cap;}
+}
+function drawTimeline(){
+  if(!M)return; const c=lctx,w=tl.width,h=tl.height,t0=simT-12*36e5,t1=simT+24*36e5;
+  c.clearRect(0,0,w,h);
+  const padB=18*dpr, mid=(h-padB)/2, x=t=>(t-t0)/(t1-t0)*w;
+  for(let t=Math.ceil(t0/9e5)*9e5;t<t1;t+=9e5){const q=gateFlow(t),v=q/M.gateArea,bh=Math.min(1,Math.abs(v)/2.2)*(mid-6*dpr);
+    c.fillStyle=q>=0?'rgba(69,180,232,.5)':'rgba(245,160,63,.5)';c.fillRect(x(t),q>=0?mid-bh:mid,Math.max(1,w/(36*4)-1),bh);}
+  c.strokeStyle='rgba(200,215,225,.15)';c.lineWidth=1;c.beginPath();c.moveTo(0,mid);c.lineTo(w,mid);c.stroke();
+  c.strokeStyle='#e6ebf3';c.lineWidth=1.6*dpr;c.beginPath();
+  for(let i=0;i<=240;i++){const t=t0+(t1-t0)*i/240,ft=tideAt(t)[0]/0.3048,yy=(h-padB)-(ft+2)/10*(h-padB-6*dpr);i?c.lineTo(x(t),yy):c.moveTo(x(t),yy);}c.stroke();
+  c.font=`${10*dpr}px "IBM Plex Mono",monospace`;c.textAlign='center';c.textBaseline='bottom';
+  for(let t=Math.ceil(t0/36e5)*36e5;t<t1;t+=36e5){const hr=+ptParts(t).hour;if(hr%6)continue;
+    c.fillStyle='rgba(200,215,225,.12)';c.fillRect(x(t),0,1,h-padB);c.fillStyle='#8a96aa';
+    c.fillText(hr===0?fmtDay.format(t):fmtH.format(t).replace(' ',''),x(t),h);}
+  c.textAlign='left';c.textBaseline='top';c.fillText('8 ft',4*dpr,2*dpr);c.textBaseline='bottom';c.fillText('−2 ft',4*dpr,h-padB-2*dpr);
+  c.fillStyle='#f5c75a';c.fillRect(x(simT)-dpr,0,2*dpr,h-padB);
+}
+
+// ---------- loop ----------
+let last=performance.now(), tlTick=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(M&&P){
+    const dSim=minPerSec*60*dt; if(playing)simT+=dSim*1000; buildField(simT);
+    if(playing||!reduced)step(dSim,true);
+    updateReadouts(); if(++tlTick%6===0||!playing)drawTimeline();
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- controls ----------
+function setPlaying(p){playing=p;$('play').textContent=p?'Pause':'Play';}
+$('play').onclick=()=>setPlaying(!playing);
+$('now').onclick=()=>{simT=Date.now();$('when').value=toInput(simT);slackCache={t:0};};
+$('reset').onclick=()=>initParticles();
+document.querySelectorAll('input[name=spd]').forEach(r=>r.onchange=()=>{minPerSec=+r.value;});
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{mode=r.value;$('ovBar').hidden=mode!=='speed';$('legDye').hidden=mode!=='dye';initParticles();});
+document.querySelectorAll('input[name=view]').forEach(r=>r.onchange=()=>{view=VIEWS[r.value];resize();if(M)initParticles();});
+$('cap').onchange=e=>{$('ovCap').hidden=!e.target.checked;};
+$('when').onchange=e=>{const m=/(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(e.target.value);if(m){simT=ptToUTC(+m[1],+m[2],+m[3],+m[4],+m[5]);slackCache={t:0};}};
+function qrFromSlider(v){return Math.round(100*Math.pow(200,v/100)/10)*10;} // 100 .. 20000 m3/s
+$('qr').oninput=e=>{Qr=qrFromSlider(+e.target.value);$('qrv').textContent=Qr.toLocaleString('en-US');slackCache={t:0};};
+Qr=qrFromSlider(+$('qr').value);$('qrv').textContent=Qr.toLocaleString('en-US');
+let drag=false;
+function scrub(e){const r=tl.getBoundingClientRect(),f=(e.clientX-r.left)/r.width;simT=simT-12*36e5+f*36*36e5;slackCache={t:0};$('when').value=toInput(simT);drawTimeline();}
+tl.addEventListener('pointerdown',e=>{drag=true;tl.setPointerCapture(e.pointerId);scrub(e);});
+tl.addEventListener('pointermove',e=>{if(drag)scrub(e);});
+tl.addEventListener('pointerup',()=>drag=false);
+$('when').value=toInput(simT); setPlaying(playing);
+let rt;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{resize();if(M)initParticles();},150);});
+
+// ---------- boot ----------
+$('solving').textContent='Solving flow field…';
+resize();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawTop);
+setTimeout(()=>{
+  M=buildModel();
+  const cm=GEO.cellKm*1000; M.qTunit=0;M.qRunit=0;
+  for(const k of M.gateCells){M.qTunit+=M.fT.u[k]*M.h[k]*cm;M.qRunit+=-M.fR.u[k]*M.h[k]*cm;}
+  U=new Float32Array(M.water.length);V=new Float32Array(M.water.length);
+  $('solving').hidden=true; buildField(simT); initParticles();
+  for(let i=0;i<40;i++)step(40,false);   // spread particles along the flow before the first frame
+  for(let i=0;i<14;i++)step(25,true);    // and lay down initial streaks
+  requestAnimationFrame(frame);
+},40);
+})();
+
+</script>
+
+</body>
+</html>
