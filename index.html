@@ -424,7 +424,7 @@ function drawTop(){ // land on top so streaks tuck under a crisp shoreline
   const [x1,y1]=proj(-122.4783,37.8106),[x2,y2]=proj(-122.4783,37.8262);
   c.strokeStyle='rgba(240,110,64,.95)';c.lineWidth=2.4*dpr;c.lineCap='round';c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
   // labels
-  const f=Math.max(9,W/dpr*0.032)*dpr;
+  const f=Math.max(8,W/dpr*0.024)*dpr;
   c.textAlign='center';c.textBaseline='middle';
   for(const [lo,la,t,k,sub] of view.labels){const [x,y]=proj(lo,la);
     c.font=`600 ${f*k}px Montserrat,"IBM Plex Sans",sans-serif`;
