@@ -144,8 +144,8 @@ input[type=range]{width:100%;accent-color:var(--delta)}
           <span class="lbl">Playback speed</span>
           <div class="seg" id="speedSeg">
             <label><input type="radio" name="spd" id="spd10" value="10"><span>10 min/s</span></label>
-            <label><input type="radio" name="spd" id="spd30" value="30" checked><span>30 min/s</span></label>
-            <label><input type="radio" name="spd" id="spd60" value="60"><span>1 h/s</span></label>
+            <label><input type="radio" name="spd" id="spd30" value="30"><span>30 min/s</span></label>
+            <label><input type="radio" name="spd" id="spd60" value="60" checked><span>1 h/s</span></label>
             <label><input type="radio" name="spd" id="spd120" value="120"><span>2 h/s</span></label>
           </div>
         </div>
@@ -370,7 +370,7 @@ const VIEWS={
     labels:[[-122.62,37.62,'PACIFIC OCEAN',1],[-122.405,37.845,'CENTRAL BAY',.85],[-122.39,38.045,'SAN PABLO BAY',.9],[-122.23,37.62,'SOUTH BAY',.9],[-122.03,38.108,'SUISUN BAY',.8],[-122.18,38.02,'CARQUINEZ STR.',.75],[-122.45,37.745,'SAN FRANCISCO',.9],[-122.24,37.80,'OAKLAND',.85],[-122.345,37.945,'RICHMOND',.8],[-122.565,37.88,'MARIN',.85],[-122.555,37.80,'GOLDEN GATE',.85]]}
 };
 let view=VIEWS.gate, M=null, W=0, H=0, dpr=1, s=1, ox=0, oy=0;
-let simT=Date.now(), playing=!reduced, minPerSec=30, mode='speed', Qr=500;
+let simT=Date.now(), playing=!reduced, minPerSec=60, mode='speed', Qr=500;
 let U,V, P=null, slackCache={t:0};
 
 // ---------- time helpers (America/Los_Angeles) ----------
